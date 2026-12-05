@@ -10,7 +10,11 @@ from app.encar.client import EncarClient
 from app.encar.parser import parse_car
 from app.encar.query_builder import EncarQueryBuilder
 from app.models import Filter, MonitorSettings, SeenCar, User, TelegramRecipient
-from app.monitoring.deduplication import is_new_car
+from app.monitoring.deduplication import (
+    find_duplicate_vehicle,
+    is_new_car,
+    mark_vehicle_as_sent,
+)
 from app.telegram.notifications import TelegramNotifier
 
 
@@ -361,6 +365,40 @@ class EncarMonitor:
         notified = []
 
         for car in candidates:
+            # Cross-listing deduplication: one physical vehicle can have
+            # different Encar IDs when Encar and a dealer both list it.
+            db = SessionLocal()
+            try:
+                duplicate = find_duplicate_vehicle(db, car)
+                if duplicate is not None:
+                    mileage_diff = abs(duplicate.mileage - car.mileage)
+                    price_diff_pct = (
+                        abs(duplicate.price - car.price)
+                        / max(duplicate.price, car.price)
+                        * 100
+                    )
+                    print(
+                        f"[Dedup] Listing {car.encar_id} matches already-sent "
+                        f"vehicle {duplicate.encar_id}: "
+                        f"year={car.year}/{car.month}, "
+                        f"mileage_diff={mileage_diff} km, "
+                        f"price_diff={price_diff_pct:.2f}%; skipping."
+                    )
+                    if is_new_car(db, filter_.id, car.encar_id):
+                        db.add(
+                            SeenCar(
+                                filter_id=filter_.id,
+                                encar_id=car.encar_id,
+                            )
+                        )
+                    db.commit()
+                    continue
+            except Exception:
+                db.rollback()
+                raise
+            finally:
+                db.close()
+
             delivered_to_all = True
 
             for telegram_id in recipient_ids:
@@ -381,18 +419,15 @@ class EncarMonitor:
 
                 db = SessionLocal()
                 try:
-                    if is_new_car(
-                        db,
-                        filter_.id,
-                        car.encar_id,
-                    ):
+                    if is_new_car(db, filter_.id, car.encar_id):
                         db.add(
                             SeenCar(
                                 filter_id=filter_.id,
                                 encar_id=car.encar_id,
                             )
                         )
-                        db.commit()
+                    mark_vehicle_as_sent(db, car)
+                    db.commit()
                 except Exception:
                     db.rollback()
                     raise
