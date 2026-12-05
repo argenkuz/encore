@@ -371,18 +371,23 @@ class EncarMonitor:
             try:
                 duplicate = find_duplicate_vehicle(db, car)
                 if duplicate is not None:
-                    mileage_diff = abs(duplicate.mileage - car.mileage)
-                    price_diff_pct = (
-                        abs(duplicate.price - car.price)
-                        / max(duplicate.price, car.price)
-                        * 100
+                    mileage_diff = (
+                        abs(duplicate.mileage - car.mileage)
+                        if car.mileage is not None
+                        else None
                     )
+                    price_diff_pct = None
+                    if car.price is not None and car.price > 0:
+                        price_diff_pct = (
+                            abs(duplicate.price - car.price)
+                            / max(duplicate.price, car.price)
+                            * 100
+                        )
                     print(
                         f"[Dedup] Listing {car.encar_id} matches already-sent "
-                        f"vehicle {duplicate.encar_id}: "
-                        f"year={car.year}/{car.month}, "
-                        f"mileage_diff={mileage_diff} km, "
-                        f"price_diff={price_diff_pct:.2f}%; skipping."
+                        f"vehicle {duplicate.encar_id}; "
+                        f"mileage_diff={mileage_diff}, "
+                        f"price_diff_pct={price_diff_pct}; skipping."
                     )
                     if is_new_car(db, filter_.id, car.encar_id):
                         db.add(
