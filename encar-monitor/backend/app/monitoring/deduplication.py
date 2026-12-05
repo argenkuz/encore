@@ -35,7 +35,7 @@ def find_duplicate_vehicle(db: Session, car):
     """
     Match a physical vehicle across different Encar listing IDs.
 
-    Required exact fields: normalized manufacturer/model and year/month.
+    Required exact fields: normalized manufacturer/model and year.
     Tolerances: mileage <= 1,000 km and price <= 5%.
     Badge/trim and fuel type are deliberately ignored.
     """
@@ -51,7 +51,6 @@ def find_duplicate_vehicle(db: Session, car):
         not car.manufacturer
         or not car.model
         or car.year is None
-        or car.month is None
         or car.mileage is None
         or car.price is None
         or car.price <= 0
@@ -66,7 +65,6 @@ def find_duplicate_vehicle(db: Session, car):
             SentVehicle.manufacturer == manufacturer,
             SentVehicle.model == model,
             SentVehicle.year == car.year,
-            SentVehicle.month == car.month,
         )
     ).all()
 
