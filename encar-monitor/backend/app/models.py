@@ -320,7 +320,7 @@ class SentVehicle(Base):
     manufacturer: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     model: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     year: Mapped[int] = mapped_column(Integer, nullable=False)
-    month: Mapped[int] = mapped_column(Integer, nullable=False)
+    month: Mapped[int | None] = mapped_column(Integer, nullable=True)
     mileage: Mapped[int] = mapped_column(Integer, nullable=False)
     price: Mapped[int] = mapped_column(Integer, nullable=False)
     sent_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
