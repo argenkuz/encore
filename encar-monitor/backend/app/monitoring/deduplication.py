@@ -39,6 +39,14 @@ def find_duplicate_vehicle(db: Session, car):
     Tolerances: mileage <= 1,000 km and price <= 5%.
     Badge/trim and fuel type are deliberately ignored.
     """
+    # An identical Encar ID is always a duplicate, even if some parsed
+    # vehicle fields changed between scans.
+    same_listing = db.scalar(
+        select(SentVehicle).where(SentVehicle.encar_id == car.encar_id)
+    )
+    if same_listing is not None:
+        return same_listing
+
     if (
         not car.manufacturer
         or not car.model
